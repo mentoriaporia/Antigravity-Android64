@@ -1,0 +1,172 @@
+{
+  "schema": 1,
+  "core": {
+    "name": "language_server",
+    "arch": "aarch64",
+    "go": "go1.28-20261211-RC00",
+    "expected_size": 263934952
+  },
+  "policy": {
+    "fail_closed": true,
+    "allow_missing_default": false,
+    "idempotent": true,
+    "no_fixed_offsets": true
+  },
+  "groups": [
+    {
+      "id": "eligibility",
+      "group": "eligibility",
+      "file": "gates",
+      "module": "groups/gates/module.py",
+      "description": "Force the eligibility/auth gate bits for the CLI gate and authclient.(*EnterpriseAuthValidator).Validate.",
+      "precondition": "raw+patched site counts must equal expected (cli=2, manager=1); the w2 channelz site must never match.",
+      "expected_counts": {
+        "cli": 2,
+        "manager": 1,
+        "voice_relay": 1,
+        "voice_allowed": 1,
+        "voice_cfg_s1": 1,
+        "voice_cfg_s2": 1,
+        "sbox_avail": 1,
+        "sbox_init": 1,
+        "sbox_prep": 1
+      },
+      "signatures": {
+        "cli_raw": "01 20 40 39 (ldrb w1,[x0,#8]) + 3 bytes + 0x37 (tbnz w1,#0)",
+        "cli_patch": "21 00 80 52 (mov w1,#1)",
+        "manager_raw": "03 20 40 39 (ldrb w3,[x0,#8]) + tbz w3,#0 + token-setup (.. 03 10 06 a9)",
+        "manager_patch": "23 00 80 52 03 20 00 39 (mov w3,#1 ; strb w3,[x0,#8])"
+      },
+      "verify": "cli raw==0 & patched==2 ; manager raw==0 & patched==1"
+    },
+    {
+      "id": "seccomp",
+      "group": "seccomp",
+      "mode": "patch",
+      "file": "syscalls",
+      "module": "groups/syscalls/module.py",
+      "description": "Retarget Android-seccomp-trapped syscalls (faccessat2 439->48, fchmodat2 452->53) and stub pidfd_open(434)/copy_file_range(285)->ENOSYS inside Go function bodies.",
+      "precondition": "each Go ELF must have a parsable pclntab resolving runtime.memmove and runtime.text; target instruction sequences must be unique inside each function body.",
+      "expected_counts": {
+        "main": {
+          "faccessat2": 1,
+          "fchmodat2": 1,
+          "pidfd_open": 1,
+          "copy_file_range": 1
+        },
+        "helper_go_elfs": {
+          "faccessat2": 1
+        }
+      },
+      "signatures": {
+        "faccessat2_raw": "MOVZ X0,#439 = e0 36 80 d2",
+        "faccessat2_patch": "MOVZ X0,#48 = 00 06 80 d2",
+        "fchmodat2_raw": "MOVZ X0,#452 = 80 38 80 d2",
+        "fchmodat2_patch": "MOVZ X0,#53 = a0 06 80 d2",
+        "pidfd_open_raw": "MOVZ X0,#434 ; BL syscall.Syscall (before CBZ X2)",
+        "pidfd_open_patch": "MOVZ X2,#38 (ENOSYS) ; NOP = c2 04 80 d2 1f 20 03 d5",
+        "copy_file_range_raw": "MOVZ X0,#285 ; ... ; BL syscall.Syscall6 (before CBNZ X2)",
+        "copy_file_range_patch": "MOVZ X0,#0 ; ... ; MOVZ X2,#38 (ENOSYS)"
+      },
+      "verify": "in every Go ELF: old==0 & new>=1 for every present target"
+    },
+    {
+      "id": "userns",
+      "group": "userns",
+      "mode": "patch",
+      "file": "userns",
+      "module": "groups/userns/module.py",
+      "description": "Treat missing /proc/sys/user/max_user_namespaces (CONFIG_USER_NS=n on Android) as unavailable in exebox.userNamespacesBlocked.",
+      "precondition": "primary Go ELF pclntab resolves runtime.memmove and exebox.userNamespacesBlocked with exactly 1 max_user_namespaces ENOENT branch.",
+      "expected_counts": {
+        "max_user_namespaces_enoent": 1
+      },
+      "signatures": {
+        "raw": "B +0x18 after readFile(\"/proc/sys/user/max_user_namespaces\") err!=nil check",
+        "patched": "B +0x2c to \"user namespaces are disabled\" return block"
+      },
+      "verify": "raw count==0 and patched count==1"
+    },
+    {
+      "id": "resolv",
+      "group": "resolv",
+      "file": "resolv",
+      "module": "groups/resolv/module.py",
+      "description": "Length-preserving resolver path rewrite: /etc/resolv.conf -> etc//resolv.conf.",
+      "precondition": "exactly 1 clean 16-byte occurrence; hits adjacent to / . \\ are longer paths and are rejected.",
+      "expected_counts": {
+        "clean": 1
+      },
+      "signatures": {
+        "target": "/etc/resolv.conf (16 bytes)",
+        "replacement": "etc//resolv.conf (16 bytes)"
+      },
+      "verify": "clean target count==0 and replacement count==1"
+    },
+    {
+      "id": "sigill",
+      "group": "sigill",
+      "mode": "patch",
+      "file": "sigill",
+      "module": "groups/sigill/module.py",
+      "description": "Preserve LD_PRELOAD SIGILL handler: skip Go rt_sigaction(SIGILL) and keep SIGILL unmasked in runtime.setsig and runtime.rtsigprocmask.",
+      "precondition": "exactly 1 raw/patched site each for runtime.rt_sigaction, runtime.setsig sa_mask, and runtime.rtsigprocmask in the primary Go binary.",
+      "expected_counts": {
+        "rt_sigaction": 1,
+        "setsig_mask": 1,
+        "rtsigprocmask": 1
+      },
+      "signatures": {
+        "rt_sigaction_target": "e0 07 40 f9 e1 0b 40 f9 e2 0f 40 f9 e3 13 40 f9 c8 10 80 d2 01 00 00 d4 e0 2b 00 b9 c0 03 5f d6",
+        "rt_sigaction_replacement": "e0 87 40 a9 e2 8f 41 a9 1f 10 00 f1 c8 10 80 d2 40 00 00 54 01 00 00 d4 ff 2b 00 b9 c0 03 5f d6",
+        "setsig_target": "mov x3, #-1 ; str x3, [sp, #0x40] (03 00 80 92 e3 23 00 f9)",
+        "setsig_replacement": "mov x3, #-9 ; str x3, [sp, #0x40] (03 01 80 92 e3 23 00 f9)",
+        "rtsigprocmask_target": "runtime.rtsigprocmask raw 48-byte syscall wrapper",
+        "rtsigprocmask_replacement": "clear SIGILL bit (0x8) in [sp, #8] scratch copy on SIG_BLOCK / SIG_SETMASK"
+      },
+      "verify": "rt_sigaction, setsig_mask, and rtsigprocmask each have raw==0 and replacement==1"
+    },
+    {
+      "id": "failfast",
+      "group": "failfast",
+      "mode": "patch",
+      "file": "failfast",
+      "module": "groups/failfast/module.py",
+      "description": "Bypass preinit CPU capability fail-fast check and preinit LSE atomic on ARMv8.0-A CPUs.",
+      "precondition": "exactly 1 raw/patched site for CPU feature check and 1 site for preinit atomic.",
+      "expected_counts": {
+        "cpu_feature": 1,
+        "preinit_atomic": 1
+      },
+      "signatures": {
+        "cpu_target": "93 00 01 d0 0a 60 90 52 68 1e 42 f9 e9 03 28 2a 3f 01 0a ea e1 02 00 54 e8 03 38 36 e8 04 50 36",
+        "cpu_replacement": "19 00 00 14 1f 20 03 d5 1f 20 03 d5 1f 20 03 d5 1f 20 03 d5 1f 20 03 d5 1f 20 03 d5 1f 20 03 d5",
+        "atomic_target": "48 fd 00 f0 08 a1 37 91 29 00 80 52 08 01 e9 f8 48 00 00 b4 c0 03 5f d6 1f 20 03 d5",
+        "atomic_replacement": "48 fd 00 f0 08 a1 37 91 09 01 40 f9 2a 00 80 52 49 00 00 b4 c0 03 5f d6 0a 01 00 f9"
+      },
+      "verify": "cpu_feature raw==0 & repl==1 ; preinit_atomic raw==0 & repl==1"
+    },
+    {
+      "id": "auth",
+      "group": "auth",
+      "file": "auth",
+      "module": "groups/auth/module.py",
+      "description": "OAuth success URL -> antigravity:// deep link (46 -> 46 bytes).",
+      "precondition": "exactly 1 target; every do_not_patch OAuth string must remain intact.",
+      "expected_counts": {
+        "target": 1
+      },
+      "signatures": {
+        "target": "https://antigravity.google/auth-success?app=%s (46 bytes)",
+        "replacement": "antigravity://auth-success?app=%s + '#'*13 (46 bytes)"
+      },
+      "do_not_patch": [
+        "oauth-callback",
+        "accounts.google.com/o/oauth2/auth",
+        "oauth2.googleapis.com/token",
+        "oauth2.googleapis.com/device"
+      ],
+      "verify": "target count==0 and replacement count==1 and all do_not_patch strings present"
+    }
+  ]
+}

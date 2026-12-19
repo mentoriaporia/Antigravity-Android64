@@ -1,0 +1,41 @@
+# Enforce Unix LF line endings across all scripts, Android runtime tools, and source files
+*.sh text eol=lf
+*.py text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.rs text eol=lf
+*.toml text eol=lf
+*.json text eol=lf
+*.env text eol=lf
+*.manifest text eol=lf
+*.js text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+
+# Extensionless Android runtime & Bionic shell scripts MUST always be Unix LF
+core/tools/* text eol=lf
+core/tools/*.dex binary
+core/tools/*.elf binary
+env/overlay/bin/* text eol=lf
+env/overlay/bin/agy-box binary
+env/overlay/libexec/* text eol=lf
+env/pkg/pkg text eol=lf
+env/pkg/lib/* text eol=lf
+bus/* text eol=lf
+build/** text eol=lf
+build.sh text eol=lf
+
+# Binary assets
+*.so binary
+*.so.* binary
+*.tar.gz binary
+*.tar.xz binary
+*.gz binary
+*.zip binary
+*.apk binary
+*.png binary
+*.jpg binary
+*.mp3 binary
+*.dex binary
+*.jks binary

@@ -1,0 +1,51 @@
+# Build artifacts
+build/*
+!build/lib/
+!build/phases/
+!build/tools/
+dist/*
+!dist/.gitkeep
+app/gen/
+web/generated/
+core/language_server
+!core/language_server.tar.gz
+!core/language_server.tar.xz
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Shell Bus runtime state
+bus/run/
+bus/elements/
+
+# Logs and debug output
+*.log
+*.tmp
+
+# Operating System files
+.DS_Store
+Thumbs.db
+
+# Sensitive credentials & keystores (NEVER commit signing keys)
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pk8
+*.pem
+*.idsig
+signing.env
+*.key
+*-token
+jetski-standalone-oauth-token
+
+# Local build tools
+tools/*.exe
+tools/uber-apk-signer.jar
+
+# Scratch temporary work
+scratch/
+env/rust/agy-box/target/
