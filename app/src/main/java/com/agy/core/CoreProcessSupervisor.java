@@ -87,12 +87,30 @@ public final class CoreProcessSupervisor {
             try {
                 CoreRuntimeState.lastError = null;
                 CoreRuntimeState.restarting = false;
+                runtime.installCore();
+                if (!com.agy.runtime.CoreInstaller.hasCoreBinary(runtime)) {
+                    // Open-source build without proprietary vendor ELF: serve Web UI & APIServer host cleanly.
+                    CoreRuntimeState.nativeBinaryRunning = false;
+                    CoreRuntimeState.lastError = null;
+                    CoreRuntimeState.restarting = false;
+                    CoreRuntimeState.readyGeneration++;
+                    int port = runtime.getHttpsPort();
+                    String csrf = runtime.getCsrfToken();
+                    CoreRuntimeState.serverUrl = CoreUrl.startUrl(port, csrf);
+                    Log.i(TAG, "standalone multi-provider host ready (vendor core binary absent): " + CoreUrl.startUrl(port));
+                    CoreLogWriter.writeLine(log, "standalone multi-provider host ready on port " + port);
+                    while (!stopping) {
+                        ProcessUtils.sleep(500);
+                    }
+                    break;
+                }
                 ensurePortFreeBeforeLaunch(runtime.getHttpsPort(), log);
                 if (stopping) {
                     break;
                 }
                 Process proc = CoreLauncher.launch(runtime, appContext.getFilesDir());
                 process = proc;
+                CoreRuntimeState.nativeBinaryRunning = true;
 
                 final Writer streamWriter = log;
                 Thread streamer = new Thread(() -> streamLog(proc, streamWriter), "CoreStreamThread");

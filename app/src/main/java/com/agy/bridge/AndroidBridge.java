@@ -33,6 +33,7 @@ public final class AndroidBridge {
     private final ExternalUrlBridge external;
     private final ShellBridge shell;
     private final NotificationBridge notification;
+    private final ApiServerBridge apiServer;
     private final String nativeBindingName;
     private final byte[] authTokenBytes;
     private final String authTokenHex;
@@ -48,6 +49,7 @@ public final class AndroidBridge {
         this.external = new ExternalUrlBridge(appContext, oauth);
         this.shell = new ShellBridge(shizuku);
         this.notification = new NotificationBridge(appContext, shizuku);
+        this.apiServer = new ApiServerBridge(appContext);
 
         SecureRandom rng = new SecureRandom();
         byte[] suffix = new byte[8];
@@ -445,5 +447,127 @@ public final class AndroidBridge {
         if (!com.agy.core.CoreRuntimeState.wakeLockHeld) {
             com.agy.core.CoreServerService.notifyPowerStateChanged();
         }
+    }
+
+    // --------------------------------------------------- APIServer multi-provider bridge
+
+    @JavascriptInterface
+    public String apiServerGetStateAuth(String authToken) {
+        if (!isAuthorized(authToken)) return "{\"servers\":[],\"selectorModels\":[]}";
+        return apiServer.getStateJson();
+    }
+
+    @JavascriptInterface
+    public String apiServerDetectProviderAuth(String authToken, String apiKey, String baseUrlHint) {
+        if (!isAuthorized(authToken)) return "{}";
+        return apiServer.detectProvider(apiKey, baseUrlHint);
+    }
+
+    @JavascriptInterface
+    public String apiServerSaveServerAuth(String authToken, String payloadJson) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.saveServer(payloadJson);
+    }
+
+    @JavascriptInterface
+    public String apiServerDeleteServerAuth(String authToken, String serverId) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.deleteServer(serverId);
+    }
+
+    @JavascriptInterface
+    public String apiServerToggleServerAuth(String authToken, String serverId, boolean enabled) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.toggleServer(serverId, enabled);
+    }
+
+    @JavascriptInterface
+    public void apiServerTestServerAuth(String authToken, String serverId, String requestId) {
+        if (!isAuthorized(authToken)) return;
+        apiServer.testServer(serverId, requestId);
+    }
+
+    @JavascriptInterface
+    public void apiServerDiscoverModelsAuth(String authToken, String serverId, String requestId) {
+        if (!isAuthorized(authToken)) return;
+        apiServer.discoverModels(serverId, requestId);
+    }
+
+    @JavascriptInterface
+    public String apiServerUpsertModelAuth(String authToken, String serverId, String modelJson) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.upsertModel(serverId, modelJson);
+    }
+
+    @JavascriptInterface
+    public String apiServerToggleModelAuth(String authToken, String serverId, String modelId, boolean enabled) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.toggleModel(serverId, modelId, enabled);
+    }
+
+    @JavascriptInterface
+    public String apiServerDeleteModelAuth(String authToken, String serverId, String modelId) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.deleteModel(serverId, modelId);
+    }
+
+    @JavascriptInterface
+    public void apiServerTestModelAuth(String authToken, String serverId, String modelId, String requestId) {
+        if (!isAuthorized(authToken)) return;
+        apiServer.testModel(serverId, modelId, requestId);
+    }
+
+    @JavascriptInterface
+    public String apiServerSetActiveModelAuth(String authToken, String modelRef, String conversationId) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.setActiveModel(modelRef, conversationId);
+    }
+
+    @JavascriptInterface
+    public String apiServerSetFallbackAuth(String authToken, boolean enabled, String orderJson) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.setFallbackSettings(enabled, orderJson);
+    }
+
+    @JavascriptInterface
+    public String apiServerListConversationsAuth(String authToken) {
+        if (!isAuthorized(authToken)) return "[]";
+        return apiServer.listConversations();
+    }
+
+    @JavascriptInterface
+    public String apiServerCreateConversationAuth(String authToken, String title, String systemInstruction, String initialModelRef) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false}";
+        return apiServer.createConversation(title, systemInstruction, initialModelRef);
+    }
+
+    @JavascriptInterface
+    public String apiServerGetConversationAuth(String authToken, String conversationId) {
+        if (!isAuthorized(authToken)) return "{\"error\":\"Unauthorized\"}";
+        return apiServer.getConversation(conversationId);
+    }
+
+    @JavascriptInterface
+    public String apiServerDeleteConversationAuth(String authToken, String conversationId) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false}";
+        return apiServer.deleteConversation(conversationId);
+    }
+
+    @JavascriptInterface
+    public String apiServerUpdateSystemInstructionAuth(String authToken, String conversationId, String systemInstruction) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false}";
+        return apiServer.updateSystemInstruction(conversationId, systemInstruction);
+    }
+
+    @JavascriptInterface
+    public String apiServerSendChatAuth(String authToken, String payloadJson) {
+        if (!isAuthorized(authToken)) return "{\"ok\":false,\"error\":\"Unauthorized\"}";
+        return apiServer.sendChatMessage(payloadJson);
+    }
+
+    @JavascriptInterface
+    public boolean apiServerCancelChatAuth(String authToken, String requestId) {
+        if (!isAuthorized(authToken)) return false;
+        return apiServer.cancelChatRequest(requestId);
     }
 }

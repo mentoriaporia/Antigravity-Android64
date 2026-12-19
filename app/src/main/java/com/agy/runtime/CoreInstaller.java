@@ -37,13 +37,29 @@ public final class CoreInstaller {
         }
     }
 
+    /** Returns true when the native vendor language_server ELF and glibc loader are present. */
+    public static boolean hasCoreBinary(RuntimeManager rm) {
+        File core = new File(rm.getBinDir(), RuntimePaths.CORE_NAME);
+        File loader = new File(rm.getBinDir(), RuntimePaths.LOADER_NAME);
+        return core.isFile() && loader.isFile();
+    }
+
+    private static boolean hasAssetRuntimeTree(Context ctx) {
+        try {
+            String[] entries = ctx.getAssets().list(RuntimePaths.RUNTIME_ASSET);
+            return entries != null && entries.length > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     private static void installCoreLocked(RuntimeManager rm) {
         Context ctx = rm.appContext();
         File runtimeDir = rm.getRuntimeDir();
         String expectedHash = getAssetManifestHash(ctx);
         boolean upToDate = isRuntimeUpToDate(rm, expectedHash);
 
-        if (!upToDate) {
+        if (!upToDate && hasAssetRuntimeTree(ctx)) {
             Log.i(TAG, "extracting assets/runtime (first launch or runtime update)");
             try {
                 wipe(rm, runtimeDir);
@@ -53,16 +69,26 @@ public final class CoreInstaller {
                         "cannot unpack assets/runtime into " + runtimeDir
                                 + ": " + e.getMessage(), e);
             }
-            FileModeUtil.recursiveSetReadableExecutable(rm.getBinDir());
-            FileModeUtil.recursiveSetReadableExecutable(rm.getLibDir());
-            String manifestError = ManifestVerifier.verifyError(ctx, runtimeDir);
-            if (manifestError != null) {
-                throw new IllegalStateException(
-                        "runtime integrity check failed: " + manifestError);
+            if (rm.getBinDir().isDirectory()) {
+                FileModeUtil.recursiveSetReadableExecutable(rm.getBinDir());
             }
-            writeMarker(rm.getRuntimeDir(), RuntimePaths.RUNTIME_MARKER, expectedHash);
-        } else {
+            if (rm.getLibDir().isDirectory()) {
+                FileModeUtil.recursiveSetReadableExecutable(rm.getLibDir());
+            }
+            if (!expectedHash.isEmpty()) {
+                String manifestError = ManifestVerifier.verifyError(ctx, runtimeDir);
+                if (manifestError != null) {
+                    throw new IllegalStateException(
+                            "runtime integrity check failed: " + manifestError);
+                }
+                writeMarker(rm.getRuntimeDir(), RuntimePaths.RUNTIME_MARKER, expectedHash);
+            }
+        } else if (upToDate) {
             Log.i(TAG, "runtime up to date (manifest hash matched); skipping extract");
+        } else {
+            Log.i(TAG, "assets/runtime absent; continuing in standalone multi-provider mode");
+            runtimeDir.mkdirs();
+            rm.getBinDir().mkdirs();
         }
         if (!isWebExtracted(rm)) {
             try {
@@ -105,10 +131,7 @@ public final class CoreInstaller {
             return false;
         }
         File marker = new File(rm.getRuntimeDir(), RuntimePaths.RUNTIME_MARKER);
-        File core = new File(rm.getBinDir(), RuntimePaths.CORE_NAME);
-        File loader = new File(rm.getBinDir(), RuntimePaths.LOADER_NAME);
-        File lseCompat = new File(rm.getLibDir(), "liblse_compat.so");
-        if (!marker.isFile() || !core.isFile() || !loader.isFile() || !lseCompat.isFile()) {
+        if (!marker.isFile()) {
             return false;
         }
         try {

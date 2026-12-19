@@ -158,6 +158,7 @@ public class MainActivity extends Activity
         com.agy.ui.webview.WebViewLifecycle.resumeTimers(webViewHost.getWebView());
         com.agy.update.AppUpdateManager.getInstance(this).attachWebView(webViewHost.getWebView());
         com.agy.backup.BackupManager.getInstance(this).attachWebView(webViewHost.getWebView());
+        com.agy.apiserver.ApiServerManager.getInstance(this).attachWebView(webViewHost.getWebView());
 
         rootLayout = new FrameLayout(this);
         rootLayout.setBackgroundColor(themeManager.getBackgroundColor());
@@ -368,6 +369,7 @@ public class MainActivity extends Activity
         WebView wv = getWebView();
         com.agy.update.AppUpdateManager.getInstance(this).detachWebView(wv);
         com.agy.backup.BackupManager.getInstance(this).detachWebView(wv);
+        com.agy.apiserver.ApiServerManager.getInstance(this).detachWebView(wv);
         AppLifecycle.destroy(handler);
         destroyWebViewQuietly(wv);
         if (splash != null) {

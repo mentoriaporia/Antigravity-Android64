@@ -28,4 +28,6 @@ public final class CoreRuntimeState {
     public static volatile boolean uiInForeground = false;
     public static volatile boolean wakeLockHeld = false;
     public static volatile long lastAgentActivityMs = 0L;
+    /** True only when the native vendor language_server binary is actively running. */
+    public static volatile boolean nativeBinaryRunning = false;
 }
