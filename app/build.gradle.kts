@@ -66,6 +66,11 @@ android {
             isIncludeAndroidResources = true
         }
     }
+
+    lint {
+        // AntiGravity intentionally targets API 28 for W^X execve compatibility in filesDir
+        disable += "ExpiredTargetSdkVersion"
+    }
 }
 
 dependencies {

@@ -1,4 +1,7 @@
 # Build artifacts
+.gradle/
+app/build/
+.build-number
 build/*
 !build/lib/
 !build/phases/
