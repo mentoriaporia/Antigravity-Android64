@@ -37,29 +37,13 @@ public final class CoreInstaller {
         }
     }
 
-    /** Returns true when the native vendor language_server ELF and glibc loader are present. */
-    public static boolean hasCoreBinary(RuntimeManager rm) {
-        File core = new File(rm.getBinDir(), RuntimePaths.CORE_NAME);
-        File loader = new File(rm.getBinDir(), RuntimePaths.LOADER_NAME);
-        return core.isFile() && loader.isFile();
-    }
-
-    private static boolean hasAssetRuntimeTree(Context ctx) {
-        try {
-            String[] entries = ctx.getAssets().list(RuntimePaths.RUNTIME_ASSET);
-            return entries != null && entries.length > 0;
-        } catch (Exception e) {
-            return false;
-        }
-    }
-
     private static void installCoreLocked(RuntimeManager rm) {
         Context ctx = rm.appContext();
         File runtimeDir = rm.getRuntimeDir();
         String expectedHash = getAssetManifestHash(ctx);
         boolean upToDate = isRuntimeUpToDate(rm, expectedHash);
 
-        if (!upToDate && hasAssetRuntimeTree(ctx)) {
+        if (!upToDate) {
             Log.i(TAG, "extracting assets/runtime (first launch or runtime update)");
             try {
                 wipe(rm, runtimeDir);
@@ -69,26 +53,16 @@ public final class CoreInstaller {
                         "cannot unpack assets/runtime into " + runtimeDir
                                 + ": " + e.getMessage(), e);
             }
-            if (rm.getBinDir().isDirectory()) {
-                FileModeUtil.recursiveSetReadableExecutable(rm.getBinDir());
+            FileModeUtil.recursiveSetReadableExecutable(rm.getBinDir());
+            FileModeUtil.recursiveSetReadableExecutable(rm.getLibDir());
+            String manifestError = ManifestVerifier.verifyError(ctx, runtimeDir);
+            if (manifestError != null) {
+                throw new IllegalStateException(
+                        "runtime integrity check failed: " + manifestError);
             }
-            if (rm.getLibDir().isDirectory()) {
-                FileModeUtil.recursiveSetReadableExecutable(rm.getLibDir());
-            }
-            if (!expectedHash.isEmpty()) {
-                String manifestError = ManifestVerifier.verifyError(ctx, runtimeDir);
-                if (manifestError != null) {
-                    throw new IllegalStateException(
-                            "runtime integrity check failed: " + manifestError);
-                }
-                writeMarker(rm.getRuntimeDir(), RuntimePaths.RUNTIME_MARKER, expectedHash);
-            }
-        } else if (upToDate) {
-            Log.i(TAG, "runtime up to date (manifest hash matched); skipping extract");
+            writeMarker(rm.getRuntimeDir(), RuntimePaths.RUNTIME_MARKER, expectedHash);
         } else {
-            Log.i(TAG, "assets/runtime absent; continuing in standalone multi-provider mode");
-            runtimeDir.mkdirs();
-            rm.getBinDir().mkdirs();
+            Log.i(TAG, "runtime up to date (manifest hash matched); skipping extract");
         }
         if (!isWebExtracted(rm)) {
             try {

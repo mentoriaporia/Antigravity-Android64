@@ -94,9 +94,7 @@ public final class AgyDocumentsProvider extends DocumentsProvider {
                     "adbkey.pub",
                     "id_rsa",
                     "id_ed25519",
-                    "csrf_token",
-                    "apiserver_vault.json",
-                    "apiserver_config.json"
+                    "csrf_token"
             ))
     );
 
@@ -122,8 +120,6 @@ public final class AgyDocumentsProvider extends DocumentsProvider {
         s.add(".ssh");
         s.add(".keys");
         s.add(".android");
-        s.add(".agy_apiserver");
-        s.add(".agy_apiserver_vault");
         BLOCKED_REL_PREFIXES = Collections.unmodifiableSet(s);
     }
 
